@@ -2,6 +2,36 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script id="delc-guard">/* DELC input guard (2026-11-27) — same block in every delcAPP.
+ 1) Windows: a click on a window's dark background only counts when the press started there too. Dragging to highlight
+    words in a box and letting go outside the window no longer closes it.
+ 2) Date & time boxes: browsers report a change as soon as one part (like the hour) is typed, and apps that redraw on a
+    change threw the cursor out before the minutes. Typed changes now wait until you leave the box or press Enter.
+    Picking from the calendar pop-up is not held. */
+(function(){
+  var down=null;
+  window.addEventListener('mousedown',function(e){down=e.target;},true);
+  window.addEventListener('click',function(e){
+    var s=down,t=e.target;down=null;
+    if(!s||s===t||!t||!t.contains||!t.contains(s))return;
+    var inBox=s.closest&&s.closest('input,textarea,select,[contenteditable]');
+    var sel='';try{sel=String(window.getSelection()||'');}catch(x){}
+    if(inBox||sel){e.stopImmediatePropagation();e.preventDefault();}
+  },true);
+  if(window.DELC_NO_DATE_HOLD)return;
+  function dt(t){return !!(t&&t.tagName==='INPUT'&&/^(date|time|datetime-local|month|week)$/.test(t.type));}
+  function flush(t){t.__dh=0;if(!t.__dp)return;t.__dp=0;
+    ['input','change'].forEach(function(n){var ev=new Event(n,{bubbles:true});ev.__delcReplay=1;t.dispatchEvent(ev);});}
+  window.addEventListener('keydown',function(e){var t=e.target;if(!dt(t))return;
+    if(e.key==='Enter'){flush(t);return;}
+    if(e.key&&(e.key.length===1||/^(Backspace|Delete|ArrowUp|ArrowDown)$/.test(e.key)))t.__dh=1;},true);
+  function hold(e){var t=e.target;if(dt(t)&&t.__dh&&!e.__delcReplay){e.stopImmediatePropagation();t.__dp=1;}}
+  window.addEventListener('input',hold,true);
+  window.addEventListener('change',hold,true);
+  window.addEventListener('focusout',function(e){if(dt(e.target))flush(e.target);},true);
+})();
+</script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>delcPANTRY</title>
 <meta name="theme-color" content="#1B3254">
@@ -991,7 +1021,7 @@ function pgEvents(){
       </div>
     </div>`;
   }).join('')||'<p style="color:var(--label-2);font-size:14px">No events found</p>';
-  return `<div class="ph"><div class="pt">Events</div><a class="btn btn-sec" href="${FB_PORTAL_URL}" target="_blank" rel="noopener">Manage in F&amp;B Portal ↗</a></div>
+  return `<div class="ph"><div class="pt">Events</div><a class="btn btn-sec" href="${FB_PORTAL_URL}">Manage in F&amp;B Portal</a></div>
     <div class="card filters" style="padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
       <input class="inp" style="max-width:320px" placeholder="Search events…" value="${esc(S.evQ||'')}" oninput="S.evQ=this.value;clearTimeout(window._evT);window._evT=setTimeout(()=>setContent(pgEvents()),200)">
       <span style="font-size:13px;color:var(--label-2)">Events are created and edited in the F&amp;B Event Portal. Supplies dispensed here show up on that event's Pantry tab.</span>
@@ -1577,13 +1607,13 @@ function expJSON(){
   const d={inv:S.inv,events:S.events,receives:S.receives,dispenses:S.dispenses,adjustments:S.adjustments,exported:now()};
   const a=document.createElement('a');
   a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(d,null,2));
-  a.download=`delc-pantry-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();
+  a.download=`delc-pantry-backup-${(function(d){return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);})(new Date())}.json`;a.click();
 }
 function expCSV(){
   const rows=[['Name','Brand','UPC','Pantry','Category','Qty New','Qty Open','Total','Unit','Unit Cost','Est Value','Audit Only','Last Counted','Notes']];
   S.inv.forEach(i=>{const t=qtot(i);rows.push([i.name,i.brand||'',i.upc||'',PANTRIES[i.pantry]?.label||i.pantry,i.category,f2(i.qtyNew),f2(i.qtyOpen),f2(t),i.unit||'',f2(i.unitCost),(t*fN(i.unitCost)).toFixed(2),i.auditOnly?'Yes':'No',i.lastCountedAt?fDT(i.lastCountedAt):'Never',i.notes||'']);});
   const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
-  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);a.download=`delc-inventory-${new Date().toISOString().slice(0,10)}.csv`;a.click();
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);a.download=`delc-inventory-${(function(d){return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);})(new Date())}.csv`;a.click();
 }
 async function impJSON(input){
   const file=input.files[0];if(!file)return;
